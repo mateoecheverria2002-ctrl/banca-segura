@@ -1,0 +1,18 @@
+-- Esquema de la base de datos del modulo de acceso
+-- Asignatura: Control de Versiones de Software y Seguridad Web
+
+CREATE DATABASE IF NOT EXISTS banca_segura
+  CHARACTER SET utf8mb4;
+
+USE banca_segura;
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  usuario       VARCHAR(50)  NOT NULL UNIQUE,
+  clave         VARCHAR(50)  NOT NULL,
+  telefono      VARCHAR(15)  NOT NULL,
+  nombres       VARCHAR(100) NOT NULL,
+  rol           ENUM('cliente','empleado','administrador') NOT NULL DEFAULT 'cliente',
+  activo        TINYINT(1)   NOT NULL DEFAULT 1,
+  creado_en     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,0 +1,16 @@
+{
+  "name": "banca-segura",
+  "version": "0.1.0",
+  "description": "Modulo de acceso a un sistema transaccional",
+  "main": "src/servidor.js",
+  "scripts": {
+    "start": "node src/servidor.js"
+  },
+  "author": "Mateo Echeverria",
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "mysql2": "^3.9.7"
+  }
+}
