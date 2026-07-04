@@ -6,3 +6,6 @@ el que se corrigieron.
 | # | Hallazgo | Riesgo | Correccion | Commit / rama |
 |---|---|---|---|---|
 | 1 | La consulta del login armaba el SQL concatenando lo que escribia el usuario. Con `' OR '1'='1` se entraba sin contrasena. | Alto | Consultas parametrizadas con marcadores `?`. | `fix/seguridad-inyeccion-sql` |
+| 2 | Las contrasenas se guardaban en texto plano en la columna `clave`. | Alto | Columna `clave_hash` y comparacion con bcrypt. | `feature/hash-contrasenas` |
+| 3 | No existian reglas para la contrasena: se aceptaba `1234`. | Medio | Politica de contrasenas centralizada en `politicaContrasenas.js`. | `feature/hash-contrasenas` |
+| 4 | El mensaje de error distinguia entre "usuario no existe" y "contrasena incorrecta". | Bajo | Un solo mensaje generico para los dos casos. | `feature/hash-contrasenas` |

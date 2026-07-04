@@ -1,11 +1,11 @@
+const bcrypt = require('bcrypt');
 const pool = require('../config/basedatos');
 
 /**
  * Valida el usuario y la contrasena contra la tabla usuarios.
  *
- * La consulta usa marcadores (?) y ya no arma la cadena SQL con los datos que
- * escribe el usuario. Asi el motor trata lo ingresado como un valor y no como
- * parte de la instruccion.
+ * La base ya no guarda la contrasena en texto plano, guarda su hash. Por eso la
+ * consulta trae unicamente el hash y la comparacion se hace con bcrypt.
  */
 async function iniciarSesion(req, res) {
   const usuario = (req.body.usuario || '').trim();
@@ -16,15 +16,24 @@ async function iniciarSesion(req, res) {
   }
 
   const [filas] = await pool.query(
-    'SELECT id, usuario, nombres, rol FROM usuarios WHERE usuario = ? AND clave = ?',
-    [usuario, clave]
+    'SELECT id, usuario, clave_hash, nombres, rol, activo FROM usuarios WHERE usuario = ?',
+    [usuario]
   );
 
-  if (filas.length === 0) {
-    return res.status(401).json({ ok: false, mensaje: 'El usuario o la contrasena no son correctos.' });
+  const encontrado = filas[0];
+
+  // Se responde el mismo mensaje si el usuario no existe o si la clave es
+  // incorrecta, para no revelar cuales usuarios estan registrados.
+  if (!encontrado || !encontrado.activo ||
+      !(await bcrypt.compare(clave, encontrado.clave_hash))) {
+    return res.status(401).json({ ok: false, mensaje: 'Usuario o contrasena incorrectos.' });
   }
 
-  res.json({ ok: true, usuario: filas[0], siguiente: '/inicio' });
+  res.json({
+    ok: true,
+    usuario: { id: encontrado.id, usuario: encontrado.usuario, nombres: encontrado.nombres, rol: encontrado.rol },
+    siguiente: '/inicio'
+  });
 }
 
 module.exports = { iniciarSesion };
