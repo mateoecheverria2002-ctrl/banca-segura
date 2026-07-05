@@ -26,8 +26,11 @@ async function iniciarSesion(req, res) {
   // incorrecta, para no revelar cuales usuarios estan registrados.
   if (!encontrado || !encontrado.activo ||
       !(await bcrypt.compare(clave, encontrado.clave_hash))) {
+    req.registrarFallo();
     return res.status(401).json({ ok: false, mensaje: 'Usuario o contrasena incorrectos.' });
   }
+
+  req.limpiarFallos();
 
   res.json({
     ok: true,
