@@ -1,6 +1,13 @@
 const bcrypt = require('bcrypt');
 const pool = require('../config/basedatos');
 
+async function registrarBitacora(usuario, resultado, ip) {
+  await pool.query(
+    'INSERT INTO bitacora_accesos (usuario, resultado, ip) VALUES (?, ?, ?)',
+    [usuario, resultado, ip]
+  );
+}
+
 /**
  * Valida el usuario y la contrasena contra la tabla usuarios.
  *
@@ -27,10 +34,12 @@ async function iniciarSesion(req, res) {
   if (!encontrado || !encontrado.activo ||
       !(await bcrypt.compare(clave, encontrado.clave_hash))) {
     req.registrarFallo();
+    await registrarBitacora(usuario, 'credenciales_invalidas', req.ip);
     return res.status(401).json({ ok: false, mensaje: 'Usuario o contrasena incorrectos.' });
   }
 
   req.limpiarFallos();
+  await registrarBitacora(usuario, 'acceso_concedido', req.ip);
 
   res.json({
     ok: true,
