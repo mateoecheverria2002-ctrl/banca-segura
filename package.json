@@ -1,7 +1,7 @@
 {
   "name": "banca-segura",
-  "version": "0.2.0",
-  "description": "Modulo de acceso a un sistema transaccional",
+  "version": "1.1.0",
+  "description": "Modulo de acceso a un sistema transaccional con doble factor de autenticacion",
   "main": "src/servidor.js",
   "scripts": {
     "start": "node src/servidor.js"
@@ -12,6 +12,7 @@
     "bcrypt": "^5.1.1",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-session": "^1.18.0",
     "mysql2": "^3.9.7"
   }
 }
