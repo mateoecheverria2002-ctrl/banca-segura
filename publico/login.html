@@ -44,6 +44,7 @@
       const datos = await respuesta.json();
 
       if (datos.ok) {
+        sessionStorage.setItem('avisoOtp', datos.mensaje);
         window.location.href = datos.siguiente;
       } else {
         mensaje.textContent = datos.mensaje;

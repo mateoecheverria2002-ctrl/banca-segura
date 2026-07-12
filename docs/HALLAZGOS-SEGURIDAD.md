@@ -10,3 +10,5 @@ el que se corrigieron.
 | 3 | No existian reglas para la contrasena: se aceptaba `1234`. | Medio | Politica de contrasenas centralizada en `politicaContrasenas.js`. | `feature/hash-contrasenas` |
 | 4 | El mensaje de error distinguia entre "usuario no existe" y "contrasena incorrecta". | Bajo | Un solo mensaje generico para los dos casos. | `feature/hash-contrasenas` |
 | 5 | No habia limite de intentos: se podian probar contrasenas de forma indefinida. | Medio | Bloqueo de 15 minutos tras 5 intentos fallidos. | `main` |
+| 6 | Con usuario y contrasena correctos se entraba directo al sistema. | Medio | Segundo factor: codigo de 6 digitos enviado al movil. | `feature/doble-factor-otp` |
+| 7 | El identificador de sesion no cambiaba despues de autenticarse. | Medio | `req.session.regenerate()` al validar el segundo factor. | `feature/doble-factor-otp` |

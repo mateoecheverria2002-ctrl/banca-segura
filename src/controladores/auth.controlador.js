@@ -1,5 +1,7 @@
 const bcrypt = require('bcrypt');
 const pool = require('../config/basedatos');
+const otp = require('../servicios/otp.servicio');
+const sms = require('../servicios/sms.servicio');
 
 async function registrarBitacora(usuario, resultado, ip) {
   await pool.query(
@@ -9,10 +11,9 @@ async function registrarBitacora(usuario, resultado, ip) {
 }
 
 /**
- * Valida el usuario y la contrasena contra la tabla usuarios.
- *
- * La base ya no guarda la contrasena en texto plano, guarda su hash. Por eso la
- * consulta trae unicamente el hash y la comparacion se hace con bcrypt.
+ * Primer factor: usuario y contrasena.
+ * Si las credenciales son correctas NO se abre la sesion todavia, solo se deja
+ * el usuario en espera del segundo factor.
  */
 async function iniciarSesion(req, res) {
   const usuario = (req.body.usuario || '').trim();
@@ -23,7 +24,7 @@ async function iniciarSesion(req, res) {
   }
 
   const [filas] = await pool.query(
-    'SELECT id, usuario, clave_hash, nombres, rol, activo FROM usuarios WHERE usuario = ?',
+    'SELECT id, usuario, clave_hash, telefono, nombres, rol, activo FROM usuarios WHERE usuario = ?',
     [usuario]
   );
 
@@ -39,13 +40,72 @@ async function iniciarSesion(req, res) {
   }
 
   req.limpiarFallos();
-  await registrarBitacora(usuario, 'acceso_concedido', req.ip);
+
+  const codigo = await otp.crearCodigo(encontrado.id);
+  await sms.enviarCodigo(encontrado.telefono, codigo);
+
+  req.session.pendiente = { id: encontrado.id, usuario: encontrado.usuario };
+  await registrarBitacora(usuario, 'primer_factor_ok', req.ip);
 
   res.json({
     ok: true,
-    usuario: { id: encontrado.id, usuario: encontrado.usuario, nombres: encontrado.nombres, rol: encontrado.rol },
-    siguiente: '/inicio'
+    mensaje: `Se envio un codigo al numero ${sms.enmascararTelefono(encontrado.telefono)}.`,
+    minutosVigencia: otp.MINUTOS_VIGENCIA,
+    siguiente: '/verificar.html'
   });
 }
 
-module.exports = { iniciarSesion };
+/**
+ * Segundo factor: codigo recibido en el telefono movil.
+ */
+async function verificarOtp(req, res) {
+  if (!req.session.pendiente) {
+    return res.status(401).json({ ok: false, mensaje: 'La sesion expiro. Inicie de nuevo.' });
+  }
+
+  const codigo = (req.body.codigo || '').trim();
+  const resultado = await otp.verificarCodigo(req.session.pendiente.id, codigo);
+
+  if (!resultado.valido) {
+    await registrarBitacora(req.session.pendiente.usuario, 'otp_invalido', req.ip);
+    return res.status(401).json({ ok: false, mensaje: resultado.motivo });
+  }
+
+  const [filas] = await pool.query(
+    'SELECT id, usuario, nombres, rol FROM usuarios WHERE id = ?',
+    [req.session.pendiente.id]
+  );
+
+  // Se renueva el identificador de sesion recien validado el segundo factor.
+  req.session.regenerate(err => {
+    if (err) {
+      return res.status(500).json({ ok: false, mensaje: 'No se pudo abrir la sesion.' });
+    }
+    req.session.usuario = filas[0];
+    req.session.segundoFactorValidado = true;
+    registrarBitacora(filas[0].usuario, 'acceso_concedido', req.ip);
+    res.json({ ok: true, siguiente: '/inicio' });
+  });
+}
+
+async function reenviarOtp(req, res) {
+  if (!req.session.pendiente) {
+    return res.status(401).json({ ok: false, mensaje: 'La sesion expiro. Inicie de nuevo.' });
+  }
+
+  const [filas] = await pool.query(
+    'SELECT telefono FROM usuarios WHERE id = ?',
+    [req.session.pendiente.id]
+  );
+
+  const codigo = await otp.crearCodigo(req.session.pendiente.id);
+  await sms.enviarCodigo(filas[0].telefono, codigo);
+
+  res.json({ ok: true, mensaje: 'Se envio un codigo nuevo.' });
+}
+
+function cerrarSesion(req, res) {
+  req.session.destroy(() => res.redirect('/login.html'));
+}
+
+module.exports = { iniciarSesion, verificarOtp, reenviarOtp, cerrarSesion };
