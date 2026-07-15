@@ -35,6 +35,11 @@ async function crearCodigo(usuarioId) {
   return codigo;
 }
 
+function estaExpirado(creadoEn) {
+  const transcurrido = Date.now() - new Date(creadoEn).getTime();
+  return transcurrido > MINUTOS_VIGENCIA;
+}
+
 /**
  * Verifica el codigo ingresado por el usuario.
  * Devuelve { valido, motivo }.
@@ -55,10 +60,7 @@ async function verificarCodigo(usuarioId, codigoIngresado) {
 
   const registro = filas[0];
 
-  const milisegundosTranscurridos = Date.now() - new Date(registro.creado_en).getTime();
-  const expirado = milisegundosTranscurridos > MINUTOS_VIGENCIA * 60 * 1000;
-
-  if (expirado) {
+  if (estaExpirado(registro.creado_en)) {
     await pool.query('UPDATE codigos_otp SET usado = 1 WHERE id = ?', [registro.id]);
     return { valido: false, motivo: 'El codigo expiro. Solicite uno nuevo.' };
   }
