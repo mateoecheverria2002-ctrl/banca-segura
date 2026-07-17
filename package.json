@@ -1,6 +1,6 @@
 {
   "name": "banca-segura",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Modulo de acceso a un sistema transaccional con doble factor de autenticacion",
   "main": "src/servidor.js",
   "scripts": {

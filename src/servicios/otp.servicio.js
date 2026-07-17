@@ -3,6 +3,7 @@ const bcrypt = require('bcrypt');
 const pool = require('../config/basedatos');
 
 const MINUTOS_VIGENCIA = Number(process.env.OTP_MINUTOS_VIGENCIA || 5);
+const MILISEGUNDOS_VIGENCIA = MINUTOS_VIGENCIA * 60 * 1000;
 const MAX_INTENTOS_OTP = 3;
 
 /**
@@ -36,6 +37,17 @@ async function crearCodigo(usuarioId) {
 }
 
 /**
+ * Compara siempre milisegundos contra milisegundos.
+ * El nombre de las constantes lleva la unidad para no repetir el error del
+ * incidente RRV-2026-001, donde se comparo una resta en milisegundos contra
+ * un valor expresado en minutos.
+ */
+function estaExpirado(creadoEn) {
+  const milisegundosTranscurridos = Date.now() - new Date(creadoEn).getTime();
+  return milisegundosTranscurridos > MILISEGUNDOS_VIGENCIA;
+}
+
+/**
  * Verifica el codigo ingresado por el usuario.
  * Devuelve { valido, motivo }.
  */
@@ -55,10 +67,7 @@ async function verificarCodigo(usuarioId, codigoIngresado) {
 
   const registro = filas[0];
 
-  const milisegundosTranscurridos = Date.now() - new Date(registro.creado_en).getTime();
-  const expirado = milisegundosTranscurridos > MINUTOS_VIGENCIA * 60 * 1000;
-
-  if (expirado) {
+  if (estaExpirado(registro.creado_en)) {
     await pool.query('UPDATE codigos_otp SET usado = 1 WHERE id = ?', [registro.id]);
     return { valido: false, motivo: 'El codigo expiro. Solicite uno nuevo.' };
   }
